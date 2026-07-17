@@ -10,12 +10,12 @@ if not git then error("[RoEditor] Git library not found in global env!") end
 print("[RoEditor] git library found")
 
 local REPO = "BrokenByteOfCode/RoEditor"
-local REF = "main"
+local REF = "test-branch"
 
 local configPath = "roeditor/modules_config.json"
 local config = {
 	audio = true, viewport = true, guiprev = true,
-	script = true, clinker = true, monitor = true, rtitems = true
+	script = true, clinker = true, monitor = true, rtitems = true, actioncam = true
 }
 
 if type(isfile) == "function" and isfile(configPath) then
@@ -65,7 +65,8 @@ local optModules = {
 	{id = "script", name = "Script Decompiler"},
 	{id = "clinker", name = "RoClinker Game"},
 	{id = "monitor", name = "System Monitor"},
-	{id = "rtitems", name = "RT Items Checker"}
+	{id = "rtitems", name = "RT Items Checker"},
+	{id = "actioncam", name = "CCTV Remote Camera"}
 }
 
 for _, m in ipairs(optModules) do
@@ -231,6 +232,7 @@ task.spawn(function()
 			{id = "clinker", path = "modules/Clinker.lua"},
 			{id = "monitor", path = "modules/Monitor.lua"},
 			{id = "rtitems", path = "modules/RTItemChecker.lua"},
+			{id = "actioncam", path = "modules/ActionCamera.lua"},
 		}
 
 		local activeCount = 0
@@ -278,7 +280,8 @@ task.spawn(function()
 			script = isLoaded.script and refs.script(UI) or dummyFactory(),
 			clinker = nil,
 			monitor = nil,
-			rtitems = nil
+			rtitems = nil,
+			actioncam = nil
 		}
 		
 		local moduleState = {}
@@ -332,6 +335,7 @@ task.spawn(function()
 
 		local function inspectObj(obj)
 			currentInspectedObj = obj
+			_G.RoEditor_CurrentInspected = obj
 			ui.gui.Enabled = true
 			ui.searchBar.Text = "" 
 			expandTo(obj)
@@ -418,7 +422,8 @@ task.spawn(function()
 				{btn = ui.refreshBtn, width = 60, enabled = true},
 				{btn = ui.monitorBtn, width = 50, enabled = config.monitor},
 				{btn = ui.clinkerBtn, width = 50, enabled = config.clinker},
-				{btn = ui.rtItemBtn, width = 50, enabled = config.rtitems}
+				{btn = ui.rtItemBtn, width = 50, enabled = config.rtitems},
+				{btn = ui.actioncamBtn, width = 50, enabled = config.actioncam}
 			}
 			for _, b in ipairs(btns) do
 				if b.enabled then
@@ -440,11 +445,13 @@ task.spawn(function()
 			local toggleFn
 			if id == "monitor" then toggleFn = modInst.monitor(ui.gui, state.conns, RunService)
 			elseif id == "clinker" then toggleFn = modInst.clinker(ui.gui, state.conns, RunService, fsModule)
-			elseif id == "rtitems" then toggleFn = modInst.rtitems(ui.gui, state.conns, inspectObj) end
+			elseif id == "rtitems" then toggleFn = modInst.rtitems(ui.gui, state.conns, inspectObj)
+			elseif id == "actioncam" then toggleFn = modInst.actioncam(ui.gui, state.conns, RunService) end
 			
 			if id == "monitor" then state.btnConn = ui.monitorBtn.MouseButton1Click:Connect(toggleFn)
 			elseif id == "clinker" then state.btnConn = ui.clinkerBtn.MouseButton1Click:Connect(toggleFn)
-			elseif id == "rtitems" then state.btnConn = ui.rtItemBtn.MouseButton1Click:Connect(toggleFn) end
+			elseif id == "rtitems" then state.btnConn = ui.rtItemBtn.MouseButton1Click:Connect(toggleFn)
+			elseif id == "actioncam" then state.btnConn = ui.actioncamBtn.MouseButton1Click:Connect(toggleFn) end
 			
 			for _, c in ipairs(ui.gui:GetChildren()) do
 				if not before[c] then table.insert(state.guis, c) end
@@ -463,6 +470,7 @@ task.spawn(function()
 		if config.monitor then modInst.monitor = refs.monitor(UI) initToggleMod("monitor") end
 		if config.clinker then modInst.clinker = refs.clinker(UI) initToggleMod("clinker") end
 		if config.rtitems then modInst.rtitems = refs.rtitems(UI) initToggleMod("rtitems") end
+		if config.actioncam then modInst.actioncam = refs.actioncam(UI) initToggleMod("actioncam") end
 		
 		alignButtons()
 

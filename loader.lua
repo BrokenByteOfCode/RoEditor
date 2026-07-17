@@ -1,7 +1,7 @@
 local HttpService = game:GetService("HttpService")
 
 local REPO = "BrokenByteOfCode/RoEditor"
-local REF = "main"
+local REF = "test-branch"
 
 local sha = nil
 local commitErr
