@@ -17,6 +17,18 @@ return function(UI)
 		-- Movement flags
 		local moveFwd, moveBwd, moveLeft, moveRight, moveUp, moveDown = false, false, false, false, false, false
 		local rotLeft, rotRight, rotUp, rotDown = false, false, false, false
+		local characterPartMaps = {}
+		
+		local function getCharacterModel(part)
+			local current = part
+			while current and current ~= workspace do
+				if current:IsA("Model") and current:FindFirstChildOfClass("Humanoid") then
+					return current
+				end
+				current = current.Parent
+			end
+			return nil
+		end
 		
 		-- Physical Simple Action Camera Part in Workspace
 		local cameraPart = nil
@@ -84,6 +96,7 @@ return function(UI)
 		local function clearClones()
 			worldFolder:ClearAllChildren()
 			table.clear(clones)
+			table.clear(characterPartMaps)
 		end
 		
 		-- Spatial partition cloner
@@ -104,13 +117,16 @@ return function(UI)
 			local partSet = {}
 			for _, part in ipairs(parts) do
 				if part:IsA("BasePart") and part.Transparency < 1 and part.Name ~= "Terrain" then
-					partSet[part] = true
-					if not clones[part] then
+					local charModel = getCharacterModel(part)
+					local targetToClone = charModel or part
+					
+					partSet[targetToClone] = true
+					if not clones[targetToClone] then
 						pcall(function()
-							local originalArchivable = part.Archivable
-							part.Archivable = true
-							local clone = part:Clone()
-							part.Archivable = originalArchivable
+							local originalArchivable = targetToClone.Archivable
+							targetToClone.Archivable = true
+							local clone = targetToClone:Clone()
+							targetToClone.Archivable = originalArchivable
 							
 							if clone then
 								for _, desc in ipairs(clone:GetDescendants()) do
@@ -128,8 +144,34 @@ return function(UI)
 										desc.Anchored = true
 									end
 								end
+								
+								if charModel then
+									local originalParts = {}
+									local clonedParts = {}
+									for _, desc in ipairs(charModel:GetDescendants()) do
+										if desc:IsA("BasePart") then
+											table.insert(originalParts, desc)
+										end
+									end
+									for _, desc in ipairs(clone:GetDescendants()) do
+										if desc:IsA("BasePart") then
+											table.insert(clonedParts, desc)
+										end
+									end
+									
+									local pMap = {}
+									for i = 1, #originalParts do
+										local oPart = originalParts[i]
+										local cPart = clonedParts[i]
+										if oPart and cPart then
+											pMap[oPart] = cPart
+										end
+									end
+									characterPartMaps[charModel] = pMap
+								end
+								
 								clone.Parent = worldFolder
-								clones[part] = clone
+								clones[targetToClone] = clone
 							end
 						end)
 					end
@@ -137,10 +179,13 @@ return function(UI)
 			end
 			
 			-- Clean up far/destroyed parts
-			for part, clone in pairs(clones) do
-				if not partSet[part] or part.Parent == nil then
+			for item, clone in pairs(clones) do
+				if not partSet[item] or item.Parent == nil then
+					if item:IsA("Model") then
+						characterPartMaps[item] = nil
+					end
 					clone:Destroy()
-					clones[part] = nil
+					clones[item] = nil
 				end
 			end
 		end
@@ -592,9 +637,20 @@ return function(UI)
 				syncWorld(camPosition)
 			end
 			
-			for part, clone in pairs(clones) do
-				if part.Parent then
-					clone.CFrame = part.CFrame
+			for item, clone in pairs(clones) do
+				if item.Parent then
+					if item:IsA("Model") then
+						local pMap = characterPartMaps[item]
+						if pMap then
+							for originalPart, clonedPart in pairs(pMap) do
+								if originalPart.Parent and clonedPart.Parent then
+									clonedPart.CFrame = originalPart.CFrame
+								end
+							end
+						end
+					else
+						clone.CFrame = item.CFrame
+					end
 				end
 			end
 			
