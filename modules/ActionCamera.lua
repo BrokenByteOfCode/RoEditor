@@ -2,6 +2,8 @@ return function(UI)
 	return function(mainGui, globalConnections, RunService)
 		local Players = game:GetService("Players")
 		local UserInputService = game:GetService("UserInputService")
+		local ContextActionService = game:GetService("ContextActionService")
+		local CAS_ACTION = "ActionCamera_InputSink"
 
 		-- States
 		local camPosition = Vector3.new(0, 10, 0)
@@ -78,6 +80,17 @@ return function(UI)
 			hum.WalkSpeed  = 0
 			hum.JumpPower  = 0
 			hum.JumpHeight = 0
+			-- Sink movement keys so character controller never sees them
+			ContextActionService:BindActionAtPriority(
+				CAS_ACTION,
+				function() return Enum.ContextActionResult.Sink end,
+				false,
+				2001, -- above default character movement priority (2000)
+				Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D,
+				Enum.KeyCode.Q, Enum.KeyCode.E,
+				Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right,
+				Enum.KeyCode.Space
+			)
 		end
 
 		local function unfreezePlayer()
@@ -87,6 +100,11 @@ return function(UI)
 			if savedJumpPower  ~= nil then hum.JumpPower  = savedJumpPower  end
 			if savedJumpHeight ~= nil then hum.JumpHeight = savedJumpHeight end
 			savedWalkSpeed, savedJumpPower, savedJumpHeight = nil, nil, nil
+			-- Release the input sink
+			pcall(function() ContextActionService:UnbindAction(CAS_ACTION) end)
+			-- Clear any stuck movement flags
+			moveFwd, moveBwd, moveLeft, moveRight, moveUp, moveDown = false, false, false, false, false, false
+			rotLeft, rotRight, rotUp, rotDown = false, false, false, false
 		end
 
 		local function enableCamera()
@@ -392,7 +410,7 @@ return function(UI)
 
 		-- Keyboard listeners
 		table.insert(globalConnections, UserInputService.InputBegan:Connect(function(input, gp)
-			if not frame.Visible or not keysActive or gp then return end
+			if not frame.Visible or not keysActive or not isActive or gp then return end
 			if input.KeyCode == Enum.KeyCode.W then moveFwd = true
 			elseif input.KeyCode == Enum.KeyCode.S then moveBwd = true
 			elseif input.KeyCode == Enum.KeyCode.A then moveLeft = true
