@@ -59,21 +59,53 @@ return function(UI)
 			end
 		end
 
+		-- Saved humanoid state
+		local savedWalkSpeed = nil
+		local savedJumpPower = nil
+		local savedJumpHeight = nil
+
+		local function getHumanoid()
+			local char = Players.LocalPlayer.Character
+			return char and char:FindFirstChildOfClass("Humanoid")
+		end
+
+		local function freezePlayer()
+			local hum = getHumanoid()
+			if not hum then return end
+			savedWalkSpeed  = hum.WalkSpeed
+			savedJumpPower  = hum.JumpPower
+			savedJumpHeight = hum.JumpHeight
+			hum.WalkSpeed  = 0
+			hum.JumpPower  = 0
+			hum.JumpHeight = 0
+		end
+
+		local function unfreezePlayer()
+			local hum = getHumanoid()
+			if not hum then return end
+			if savedWalkSpeed  ~= nil then hum.WalkSpeed  = savedWalkSpeed  end
+			if savedJumpPower  ~= nil then hum.JumpPower  = savedJumpPower  end
+			if savedJumpHeight ~= nil then hum.JumpHeight = savedJumpHeight end
+			savedWalkSpeed, savedJumpPower, savedJumpHeight = nil, nil, nil
+		end
+
 		local function enableCamera()
 			local wsCam = workspace.CurrentCamera
-			savedCamType = wsCam.CameraType
+			savedCamType  = wsCam.CameraType
 			savedCamCFrame = wsCam.CFrame
-			savedCamFov = wsCam.FieldOfView
+			savedCamFov   = wsCam.FieldOfView
 			wsCam.CameraType = Enum.CameraType.Scriptable
 			wsCam.FieldOfView = currentFov
+			freezePlayer()
 			isActive = true
 		end
 
 		local function disableCamera()
 			if not isActive then return end
 			local wsCam = workspace.CurrentCamera
-			wsCam.CameraType = savedCamType or Enum.CameraType.Custom
+			wsCam.CameraType  = savedCamType or Enum.CameraType.Custom
 			wsCam.FieldOfView = savedCamFov or 70
+			unfreezePlayer()
 			isActive = false
 		end
 
